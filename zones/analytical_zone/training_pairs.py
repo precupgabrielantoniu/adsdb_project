@@ -1,29 +1,14 @@
-import datetime
-import hashlib
 import os
-import tempfile
-import wave
-from collections import Counter
+from tqdm import tqdm#type:ignore
 
-import altair as alt
-import numpy as np
-import pandas as pd
-from io import BytesIO
-from pylatex import Document, Figure, LongTable, NoEscape, Section, Subsection
-from pylatex.utils import escape_latex
-from zones.client import S3Client
-from tqdm import tqdm
-from PIL import Image
-from chromadb.utils.embedding_functions import OpenCLIPEmbeddingFunction #type:ignore
-import chromadb #type:ignore
+from zones.client import S3Client, ChromaClient
 import random
-from config import CHROMA_PATH
 
 client = S3Client()
 s3 = client.s3
 
 PREFIX_TEXT = "text/"
-PREFIX_IMAGE = "image/"
+PREFIX_IMAGE = "images/"
 
 SOURCE_BUCKET_IMAGE = "trusted-zone"
 client.bucket_exists(SOURCE_BUCKET_IMAGE)
@@ -33,38 +18,39 @@ TARGET_BUCKET = "analytical-zone"
 client.bucket_exists(TARGET_BUCKET, True)
 print("Connection to buckets achieved")
 
-embedding_function = OpenCLIPEmbeddingFunction()
-chroma_client = chromadb.PersistentClient(path=CHROMA_PATH)
-image_collection = chroma_client.get_collection(
-    name="image_embeddings_collection",
-    embedding_function=embedding_function)
-text_collection = chroma_client.get_collection(
-    name="text_embeddings_collection",
-    embedding_function=embedding_function)
+chroma_client = ChromaClient()
+image_collection = chroma_client.get_collection("image_embeddings_collection")
+text_collection = chroma_client.get_collection("text_embeddings_collection")
 
 #Pick 200 random images from embeddings
+print("Picking 200 random images from collection")
 random.seed(42)#Change if we want to get different images =)
 all_ids = image_collection.get(include=[])["ids"]
 sample_ids = random.sample(all_ids, k=min(200, len(all_ids)))
 sample = image_collection.get(ids=sample_ids, include=["metadatas", "embeddings"])
 
 #Get most similar text to all of them and put it in the other bucket paired by name
-for i, (doc_id, embedding) in enumerate(zip(sample["ids"], sample["embeddings"]), start=1):
-    filename = doc_id.split('/')[-1]
-    source_key = f"{PREFIX_IMAGE}{filename}"
-    ext = os.path.splitext(filename)[1]
+with tqdm(total=len(sample["ids"]), desc=f"Deriving training pairs:") as progress:
+    for i, (doc_id, embedding) in enumerate(zip(sample["ids"], sample["embeddings"]), start=1):
+        filename = doc_id.split('/')[-1]
+        source_key = f"{PREFIX_IMAGE}{filename}"
 
-    #Query most similar text
-    text_query = text_collection.query(query_embeddings=[embedding],n_results=1,
-                                 include=["documents", "metadatas", "distances"])
-    text = text_query["documents"][0][0]
+        #Query most similar text
+        text_query = text_collection.query(query_embeddings=[embedding],n_results=1,
+                                    include=["documents", "metadatas", "distances"])
+        text = text_query["documents"][0][0]
+        text_id = text_query["ids"][0][0]
+        image_id = os.path.splitext(filename)[0]
 
-    #Move them both with same name + image or text into the analytical zone
-    pair_path = f"training_pair_{i:03d}"
-    s3.put_object(Bucket=TARGET_BUCKET,Key=f"{pair_path}_text.txt")
-    s3.copy_object(Bucket=TARGET_BUCKET,
-                     CopySource={"Bucket": SOURCE_BUCKET_IMAGE, "Key": source_key},
-                     Key=f"{pair_path}_image{ext}")
-    
+        #Move them both with same name + image or text into the analytical zone
+        pair_path = f"training_pair_{i:03d}"
+        s3.put_object(Bucket=TARGET_BUCKET,
+                        Body=text.encode("utf-8"),
+                        Key=f"{pair_path}_text_{text_id}.json")
+        s3.copy_object(Bucket=TARGET_BUCKET,
+                        CopySource={"Bucket": SOURCE_BUCKET_IMAGE, "Key": source_key},
+                        Key=f"{pair_path}_image_{image_id}.jpg")
+        progress.update(1)
+        
     
 

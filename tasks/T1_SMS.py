@@ -2,14 +2,11 @@ from io import BytesIO
 import json
 import os
 
-import chromadb #type:ignore
 import librosa
 import numpy as np
 from PIL import Image
-from chromadb.utils.embedding_functions import OpenCLIPEmbeddingFunction #type:ignore
 
-from config import CHROMA_PATH
-from zones.client import S3Client
+from zones.client import S3Client, ChromaClient
 
 
 class SameModalitySearchService:
@@ -19,19 +16,10 @@ class SameModalitySearchService:
         self.s3 = S3Client().s3
 
         # Load ChromaDB collections
-        embedding_function = OpenCLIPEmbeddingFunction()
-        chroma_client = chromadb.PersistentClient(path=CHROMA_PATH)
-        self.audio_collection = chroma_client.get_collection(
-            name="audio_embeddings_collection"
-        )
-        self.image_collection = chroma_client.get_collection(
-            name="image_embeddings_collection",
-            embedding_function=embedding_function
-        )
-        self.text_collection = chroma_client.get_collection(
-            name="text_embeddings_collection",
-            embedding_function=embedding_function
-        )
+        chroma_client = ChromaClient()
+        self.audio_collection = chroma_client.get_audio_collection()
+        self.image_collection = chroma_client.get_collection("image_embeddings_collection")
+        self.text_collection = chroma_client.get_collection("text_embeddings_collection")
 
     def find_similar_audio(self, user_audio_bytes, top_k=5):
         """Find similar audio files from uploaded audio bytes."""

@@ -10,3 +10,6 @@ MINIO_ROOT_PASSWORD = os.environ['MINIO_ROOT_PASSWORD']
 CHROMA_PATH = os.environ['CHROMA_PATH']
 
 HF_TOKEN = os.environ['HF_TOKEN']
+
+MODEL_NAME= os.environ["MODEL_NAME"]
+CHECKPOINT= os.environ["CHECKPOINT"]

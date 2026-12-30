@@ -13,6 +13,7 @@ STAGES = [
     "zones.exploitation_zone.image",
     "zones.exploitation_zone.text",
     "zones.exploitation_zone.audio",
+    "zones.analytical_zone.training_pairs"
 ]
 
 for stage in STAGES:

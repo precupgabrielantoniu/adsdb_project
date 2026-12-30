@@ -1,31 +1,18 @@
 from io import BytesIO
 
-import chromadb #type:ignore
 import numpy as np
 from PIL import Image
-from chromadb.utils.embedding_functions import OpenCLIPEmbeddingFunction#type:ignore
 import torch#type:ignore
 
-from config import CHROMA_PATH
-from zones.client import S3Client
+from zones.client import S3Client, ChromaClient
 
 
 class MultiModalSearchService:
     def __init__(self):
-        embedding_function = OpenCLIPEmbeddingFunction()
-
         # chromadb client
-        client = chromadb.PersistentClient(path=CHROMA_PATH)
-
-        self.text_collection = client.get_collection(
-            name="text_embeddings_collection",
-            embedding_function=embedding_function,
-        )
-
-        self.image_collection = client.get_collection(
-            name="image_embeddings_collection",
-            embedding_function=embedding_function,
-        )
+        client = ChromaClient()
+        self.text_collection = client.get_collection("text_embeddings_collection")
+        self.image_collection = client.get_collection("image_embeddings_collection")
 
         # s3 client to retrieve images from minio
         self.s3 = S3Client().s3
