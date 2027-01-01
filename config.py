@@ -13,3 +13,5 @@ HF_TOKEN = os.environ['HF_TOKEN']
 
 MODEL_NAME= os.environ["MODEL_NAME"]
 CHECKPOINT= os.environ["CHECKPOINT"]
+
+SEED = 42#Set seed for reproducibility

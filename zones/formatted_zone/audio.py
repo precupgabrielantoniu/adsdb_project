@@ -1,10 +1,10 @@
 import os
 
-from tqdm import tqdm
+from tqdm import tqdm#type:ignore
 
 from zones.client import S3Client
 from io import BytesIO
-from pydub import AudioSegment
+from pydub import AudioSegment#type:ignore
 import csv
 from io import StringIO
 
